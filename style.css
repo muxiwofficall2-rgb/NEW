@@ -38,6 +38,7 @@ body {
 }
 
 .stage > * { position: absolute; }
+.stage { touch-action: none; cursor: grab; }
 
 /* yuqoridagi qizil nur (videodagi kabi) */
 .beam {
@@ -141,7 +142,7 @@ canvas { display: block; }
 .cap-big {
   font-family: var(--font-script);
   font-weight: 400;
-  font-size: clamp(3rem, 13.5vw, 7rem);
+  font-size: clamp(3rem, 13.5vw, 6rem);
   white-space: nowrap;
   line-height: 1.1;
   color: #fff8fb;
