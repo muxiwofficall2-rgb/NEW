@@ -58,12 +58,6 @@
 <body>
 <div id="title" class="show">M + SH = <span class="heart">❤️</span></div>
 <div id="cap" class="show">Hammasi sen uchun, ramashkaxon 🫀</div>
-<audio id="bgm" preload="auto" playsinline>
-  <source src="sadeness.mp3" type="audio/mpeg">
-  <source src="sadeness.mp3%202.mp3" type="audio/mpeg">
-  <source src="sadeness%202.mp3" type="audio/mpeg">
-</audio>
-<button id="sound" title="Musiqa">🔇</button>
 <button id="replay" title="Qayta boshlash">↻</button>
 
 <script type="importmap">
@@ -418,30 +412,9 @@ composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight),
 
 /* ---------- Animatsiya ---------- */
 let t0 = performance.now();
-
-/* ---------- Musiqa: Enigma — Sadeness ---------- */
-// sadeness.mp3 faylini index.html yoniga qo'ying.
-// Trend qismi boshlanadigan soniyani START ga yozing, yoki havolada ?t=SONIYA deb bering.
-const START = parseFloat(params.get('t')) || 0;
-const bgm = document.getElementById('bgm');
-const sbtn = document.getElementById('sound');
-let soundOn = false, autoTried = false;
-function startSound() {
-  bgm.currentTime = START; bgm.volume = 0.9;
-  bgm.play().then(() => { soundOn = true; sbtn.textContent = '🔊'; sbtn.classList.add('on'); }).catch(() => {});
-}
-function stopSound() { bgm.pause(); soundOn = false; sbtn.textContent = '🔇'; sbtn.classList.remove('on'); }
-bgm.addEventListener('ended', () => { if (soundOn) { bgm.currentTime = START; bgm.play(); } });
-sbtn.addEventListener('click', () => { soundOn ? stopSound() : startSound(); });
-// brauzerlar ovozni faqat teginishdan keyin ochadi: birinchi teginishda o'zi boshlanadi
-addEventListener('pointerdown', (e) => {
-  if (autoTried || e.target === sbtn || e.target.id === 'replay') return;
-  autoTried = true; startSound();
-});
 const cap = document.getElementById('cap');
 document.getElementById('replay').addEventListener('click', () => {
   t0 = performance.now();
-  if (soundOn) bgm.currentTime = START;
   const ttl = document.getElementById('title');
   for (const el of [cap, ttl]) { el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 });
