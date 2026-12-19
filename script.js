@@ -1,25 +1,37 @@
-/* ============ Ramashkaxonm uchun ❤️ — script.js ============ */
+/* ============ Ramashkaxonm uchun ❤️ — script.js ============
+   Ramashka guldastasi dunyo tillaridagi "seni sevaman" so'zlaridan yig'iladi.
+   Har bir so'z — 3D fazodagi zarracha: atrofdan uchib kelib, poya, barg,
+   gul bargi va markazga aylanadi. Kamera guldasta atrofida aylanadi.
+   ================================================================ */
 (() => {
   'use strict';
 
-  /* ---------- yordamchi funksiyalar ---------- */
+  /* ---------- yordamchilar ---------- */
   const $ = (s) => document.querySelector(s);
   const TAU = Math.PI * 2;
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const easeBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  const rad = (d) => (d * Math.PI) / 180;
   const mulberry = (a) => () => {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const R = mulberry(20260);
-  const bez = (p0, p1, p2, p3, t) => {
+  const R = mulberry(777);
+  const rr = (a, b) => a + R() * (b - a);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
+  const norm = (a) => { const l = len3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const bez3 = (p0, p1, p2, p3, t) => {
     const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-    return { x: a * p0.x + b * p1.x + c * p2.x + d * p3.x, y: a * p0.y + b * p1.y + c * p2.y + d * p3.y };
+    return [0, 1, 2].map((i) => a * p0[i] + b * p1[i] + c * p2[i] + d * p3[i]);
   };
 
   const canvas = $('#scene');
@@ -27,35 +39,7 @@
   const stage = $('#stage');
   const caption = $('#caption');
 
-  /* ---------- fon: so'zlar va bokeh ---------- */
-  const WORDS = [
-    'ramashka', 'moychechak', 'romashka', 'ромашка', 'camomile', 'カモミール', '카모마일', '洋甘菊',
-    'Kamille', 'camomille', 'manzanilla', 'papatya', 'seni sevaman', 'я тебя люблю', 'i love you',
-    'sen mening baxtimsan', 'qalbimdasan', 'jonim', 'gulim', 'te quiero', 'je t’aime',
-    'ich liebe dich', 'sevgi', 'doim yonimda', 'sen uchun', '❤'
-  ];
-  const PALETTE = ['#ffd1dc', '#ffb3c6', '#ffe7a3', '#fff3f6', '#ffa0b8', '#c8f7d8'];
-  const rnd = (a, b) => a + Math.random() * (b - a);
-
-  const wordsEl = $('#words');
-  for (let i = 0; i < 54; i++) {
-    const s = document.createElement('span');
-    const depth = Math.random();
-    s.textContent = WORDS[i % WORDS.length];
-    const st = s.style;
-    st.setProperty('--x', rnd(2, 88).toFixed(1) + '%');
-    st.setProperty('--y', rnd(3, 92).toFixed(1) + '%');
-    st.setProperty('--fs', (11 + depth * depth * 17).toFixed(1) + 'px');
-    st.setProperty('--c', PALETTE[Math.floor(Math.random() * PALETTE.length)]);
-    st.setProperty('--o', rnd(0.2, 0.62).toFixed(2));
-    st.setProperty('--b', (depth > 0.82 ? 2 : depth < 0.25 ? 0.6 : 0) + 'px');
-    st.setProperty('--d', rnd(0, 9).toFixed(1) + 's');
-    st.setProperty('--dur', rnd(14, 30).toFixed(1) + 's');
-    st.setProperty('--dx', rnd(-30, 30).toFixed(0) + 'px');
-    st.setProperty('--dy', rnd(-50, 20).toFixed(0) + 'px');
-    wordsEl.appendChild(s);
-  }
-
+  /* ---------- fon: bokeh ---------- */
   const bokehEl = $('#bokeh');
   for (let i = 0; i < 16; i++) {
     const b = document.createElement('i');
@@ -88,522 +72,501 @@
     });
   });
 
+  /* ---------- "Seni sevaman" — dunyo tillarida ---------- */
+  const WORDS = [
+    'seni sevaman', 'Men seni sevaman', 'I love you', 'Я тебя люблю', 'Te amo', 'Je t’aime',
+    'Ich liebe dich', 'Ti amo', 'Seni seviyorum', 'Səni sevirəm', '我爱你', '愛してる', '사랑해',
+    'أحبك', 'אני אוהב אותך', 'Σ’αγαπώ', 'Kocham cię', 'Te quiero', 'Jag älskar dig', 'Ik hou van je',
+    'Mahal kita', 'Anh yêu em', 'Aku cinta kamu', 'Szeretlek', 'Miluji tě', 'Te iubesc',
+    'Я тебе кохаю', 'Мен сені сүйемін', 'Мен сени сүйөм', 'Volim te', 'Обичам те',
+    'Rakastan sinua', 'Jeg elsker deg', 'Nakupenda', 'Eu te amo', 'მიყვარხარ', 'Սիրում եմ քեզ',
+    'मुझे तुमसे प्यार है', 'ฉันรักคุณ', 'ramashka', 'romashka', 'moychechak', 'ромашка', 'jonim', 'gulim', 'sevgi'
+  ];
+  const SHORT = WORDS.map((w, i) => i).filter((i) => WORDS[i].length <= 13);
+
+  const FONT = '"Cormorant Garamond","Noto Sans","Noto Sans Arabic","Noto Sans Hebrew","Noto Sans Devanagari","Noto Sans Thai","Noto Sans Georgian","Noto Sans Armenian","Noto Sans CJK JP","Hiragino Sans","Apple SD Gothic Neo","Segoe UI",serif';
+  const FS = 46;
+  const COLORS = [
+    { fill: '#ffffff', glow: 'rgba(255,190,215,.95)' }, // 0 gul bargi (oq)
+    { fill: '#ffe3ee', glow: 'rgba(255,150,190,.95)' }, // 1 gul bargi (pushti)
+    { fill: '#ffe066', glow: 'rgba(255,150,0,.95)' },   // 2 markaz
+    { fill: '#8df0b3', glow: 'rgba(40,200,110,.95)' },  // 3 poya
+    { fill: '#b8f7cf', glow: 'rgba(80,220,140,.9)' },   // 4 barg
+    { fill: '#ffb3c6', glow: 'rgba(255,70,110,.9)' },   // 5 atrof (pushti)
+    { fill: '#ffe7a3', glow: 'rgba(255,190,60,.9)' }    // 6 atrof (oltin)
+  ];
+
+  const aspect = [];
+  const sprites = {};
+  function measureAll() {
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = `italic 400 ${FS}px ${FONT}`;
+    WORDS.forEach((w, i) => { aspect[i] = Math.max(0.8, m.measureText(w).width / FS); });
+  }
+  function getSprite(wi, ci) {
+    const key = wi * 8 + ci;
+    if (sprites[key]) return sprites[key];
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    g.font = `italic 400 ${FS}px ${FONT}`;
+    const m = Math.ceil(g.measureText(WORDS[wi]).width);
+    const pad = 14;
+    c.width = m + pad * 2;
+    c.height = FS + pad * 2;
+    g.font = `italic 400 ${FS}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = COLORS[ci].glow;
+    g.shadowBlur = 9;
+    g.fillStyle = COLORS[ci].fill;
+    g.fillText(WORDS[wi], c.width / 2, c.height / 2 + 1);
+    g.shadowBlur = 0;
+    g.fillText(WORDS[wi], c.width / 2, c.height / 2 + 1);
+    return (sprites[key] = { cv: c, w: m, cw: c.width, ch: c.height });
+  }
+
   /* ---------- canvas o'lchami ---------- */
-  let W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0;
+  let W = 0, H = 0, DPR = 1, S0 = 1;
+  const D0 = 1000;
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
-    S = Math.min(W / 560, (H * 0.6) / 480);
-    OX = W / 2;
-    OY = H * 0.4 + 110 * S;
+    S0 = Math.min(W / 560, (H * 0.54) / 430);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  /* ---------- gullar ---------- */
-  // [x, y, radius, maxBloom]  (mahalliy koordinata: o'rama nuqtasi = (0, 40))
-  const SPECS = [
-    [0, -250, 62, 1],
-    [-95, -212, 54, 1], [98, -216, 54, 1],
-    [-50, -150, 48, 1], [64, -165, 48, 1],
-    [-168, -148, 50, 1], [172, -140, 50, 1],
-    [-122, -96, 42, 1], [132, -92, 42, 1],
-    [-208, -78, 42, 1], [210, -70, 42, 1],
-    [-112, -300, 38, 1], [118, -296, 36, 1],
-    [-160, -236, 24, 0.3], [165, -232, 26, 0.32], [-24, -326, 22, 0.28]
-  ];
+  /* ---------- guldasta geometriyasi (3D, y — tepaga) ---------- */
+  const C0 = [0, -40, 0]; // gullar "yelpig'ichi" markazi
+  const specs = [{ th: 0, ps: 0, rho: 300, r: 62, mb: 1 }];
+  for (let k = 0; k < 6; k++) specs.push({ th: rad(24), ps: rad(12 + k * 60), rho: 288, r: 56, mb: 1 });
+  for (let k = 0; k < 8; k++) specs.push({ th: rad(46), ps: rad(8 + k * 45), rho: 262, r: 50, mb: 1 });
+  for (let k = 0; k < 4; k++) specs.push({ th: rad(35), ps: rad(42 + k * 90), rho: 274, r: 24, mb: 0.35 });
 
-  function makeFlower(sp) {
-    const [hx, hy, r, mb] = sp;
-    const n = 17 + Math.floor(R() * 5);
-    const f = {
-      hx, hy, r, mb, n,
-      rot: R() * TAU,
-      sq: 0.74 + R() * 0.2,
-      ph: R() * TAU,
-      p0: { x: (R() - 0.5) * 12, y: 130 },
-      p1: { x: (R() - 0.5) * 14, y: 42 },
-      p2: { x: hx * 0.62 + (R() - 0.5) * 18, y: hy * 0.42 + 18 },
-      dist: Math.hypot(hx, hy + 250),
-      pj: [], aj: [],
-      leaves: [
-        { t: 0.34 + R() * 0.1, side: R() < 0.5 ? 1 : -1, len: 42 + R() * 18 },
-        { t: 0.56 + R() * 0.1, side: R() < 0.5 ? 1 : -1, len: 36 + R() * 16 }
-      ],
-      p: 0, open: 0, bs: 0, ang: 0, hxn: 0, hyn: 0, sx: 0, sy: 0, P2: null, P3: null
-    };
-    for (let i = 0; i < n; i++) { f.pj.push(0.86 + R() * 0.2); f.aj.push((R() - 0.5) * 0.14); }
-    return f;
-  }
+  const flowers = specs.map((sp) => {
+    const dirv = [Math.sin(sp.th) * Math.cos(sp.ps), Math.cos(sp.th), Math.sin(sp.th) * Math.sin(sp.ps)];
+    const head = add(C0, mul(dirv, sp.rho));
+    const N = norm(add(norm(sub(head, C0)), [0, 0.5, 0]));
+    let U = cross(N, [0, 0, 1]);
+    if (len3(U) < 0.2) U = cross(N, [1, 0, 0]);
+    U = norm(U);
+    const V = cross(N, U);
+    const roll = R() * TAU;
+    const U2 = add(mul(U, Math.cos(roll)), mul(V, Math.sin(roll)));
+    const V2 = cross(N, U2);
+    return { ...sp, head, N, U: U2, V: V2, open: 0, sx: 0, sy: 0, k: 1, vis: 0 };
+  }).sort((a, b) => len3(sub(a.head, [0, 260, 0])) - len3(sub(b.head, [0, 260, 0])));
 
-  const flowers = SPECS.map(makeFlower).sort((a, b) => a.dist - b.dist);
   flowers.forEach((f, i) => {
-    f.t0 = i === 0 ? 0.4 : 3.3 + (i - 1) * 0.4;   // o'sish boshlanishi
-    f.dur = i === 0 ? 2.6 : 1.8;                   // poyaning o'sish vaqti
-    f.tb = f.t0 + f.dur * 0.82;                    // gul ochilishi boshlanishi
-    f.bd = i === 0 ? 2.4 : 2.0;                    // ochilish davomiyligi
+    f.Ti = i === 0 ? 1.0 : 3.6 + (i - 1) * 0.3;
+    f.tb = f.Ti + 2.6;
+    f.bd = 2.6;
   });
-  const drawOrder = [...flowers].sort((a, b) => b.dist - a.dist);
 
-  // o'rama ostidagi yirik barglar
-  const baseLeaves = [-2.95, -2.6, -2.25, -1.95, -1.19, -0.89, -0.54, -0.19].map((ang, i) => ({
-    ang, len: 85 + R() * 40, wd: 19 + R() * 7, t0: 4.0 + i * 0.22, ph: R() * TAU
-  }));
+  /* ---------- zarrachalar ---------- */
+  const parts = [];
+  const pick = (list) => list[Math.floor(R() * list.length)];
 
-  // gipsofila (mayda yulduzchali shoxchalar)
-  const fillers = Array.from({ length: 18 }, (_, i) => ({
-    th: -Math.PI * (0.2 + R() * 0.6),
-    len: 200 + R() * 85,
-    bend: (R() - 0.5) * 60,
-    ph: R() * TAU,
-    t0: 5.8 + i * 0.22
-  }));
-
-  /* ---------- chizish: kichik qismlar ---------- */
-  function drawStem(f) {
-    if (f.p <= 0) return;
-    const n = Math.max(2, Math.ceil(46 * f.p));
-    ctx.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const q = bez(f.p0, f.p1, f.P2, f.P3, (f.p * i) / n);
-      if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y);
-    }
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(70,230,140,.16)'; ctx.lineWidth = 8; ctx.stroke();
-    ctx.strokeStyle = '#2f9a62'; ctx.lineWidth = 3.2; ctx.stroke();
-    ctx.strokeStyle = 'rgba(170,255,200,.75)'; ctx.lineWidth = 1; ctx.stroke();
+  function addPart(kind, wi, ci, wT, hCap, delay, dur, al, extra) {
+    const w = Math.min(wT, hCap * aspect[wi]);
+    const v = norm([R() - 0.5, R() - 0.5, R() - 0.5]);
+    const rad0 = rr(450, 800);
+    const p = {
+      kind, wi, ci, wT: w, delay, dur, al,
+      s0: [v[0] * rad0, 100 + v[1] * rad0, v[2] * rad0],
+      ox: rr(-1, 1) * 160, oy: rr(-1, 1) * 120, oz: rr(-1, 1) * 160,
+      wS: Math.min(60, w * rr(1.8, 3.2)),
+      aS: rr(0.12, 0.3),
+      ang0: rr(-Math.PI, Math.PI),
+      ph: R() * TAU,
+      ...extra
+    };
+    p.sprite = getSprite(wi, ci);
+    parts.push(p);
   }
 
-  function drawLeaf(x, y, ang, len, wd, grow) {
-    if (grow <= 0.01) return;
-    const L = len * grow, Wd = wd * grow;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    const g = ctx.createLinearGradient(0, 0, L, 0);
-    g.addColorStop(0, 'rgba(36,120,76,.95)');
-    g.addColorStop(1, 'rgba(120,225,160,.9)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(L * 0.45, -Wd, L, 0);
-    ctx.quadraticCurveTo(L * 0.45, Wd, 0, 0);
-    ctx.fill();
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = 'rgba(190,255,215,.45)';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(L * 0.9, 0);
-    ctx.strokeStyle = 'rgba(210,255,225,.35)';
-    ctx.stroke();
-    ctx.restore();
-  }
+  function buildParticles() {
+    flowers.forEach((f, fi) => {
+      const r = f.r;
+      const n = 14;
+      const w = r * 0.13;
+      const wordsPetal = SHORT;
 
-  function petalPath(x0, len, w) {
-    ctx.beginPath();
-    ctx.moveTo(x0, 0);
-    ctx.bezierCurveTo(x0 + len * 0.18, -w, x0 + len * 0.78, -w * 1.18, x0 + len, -w * 0.15);
-    ctx.quadraticCurveTo(x0 + len * 1.04, 0, x0 + len, w * 0.15);
-    ctx.bezierCurveTo(x0 + len * 0.78, w * 1.18, x0 + len * 0.18, w, x0, 0);
-    ctx.closePath();
-  }
-
-  function drawFlower(f, x, y, a, open, bs) {
-    const rr = f.r * bs * (0.55 + 0.45 * clamp(open / f.mb));
-    if (rr < 1) return;
-    const n = f.n;
-    const cr = rr * 0.3 * (0.5 + 0.5 * open);
-    const in0 = cr * 0.7;
-    const sq = lerp(1, f.sq, open);
-
-    // yumshoq nur
-    if (open > 0.05) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(x, y, rr * 0.2, x, y, rr * 2.1);
-      g.addColorStop(0, `rgba(255,226,236,${0.3 * open})`);
-      g.addColorStop(1, 'rgba(255,90,130,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, rr * 2.1, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(1, sq);
-
-    // g'unchaning yashil bandi
-    if (open < 0.7) {
-      ctx.save();
-      ctx.rotate(a);
-      ctx.fillStyle = `rgba(60,170,105,${(1 - open / 0.7) * 0.9})`;
-      ctx.beginPath();
-      ctx.ellipse(-rr * 0.1, 0, rr * 0.28, rr * 0.2, 0, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    const gFront = ctx.createLinearGradient(in0, 0, rr, 0);
-    gFront.addColorStop(0, 'rgba(255,238,190,.96)');
-    gFront.addColorStop(0.25, 'rgba(255,255,255,.98)');
-    gFront.addColorStop(0.75, 'rgba(255,252,254,.96)');
-    gFront.addColorStop(1, 'rgba(255,214,232,.9)');
-    const gBack = ctx.createLinearGradient(in0, 0, rr, 0);
-    gBack.addColorStop(0, 'rgba(240,215,150,.85)');
-    gBack.addColorStop(1, 'rgba(225,200,235,.8)');
-
-    const w = rr * 0.105 * (1 + 0.35 * (1 - open));
-    ctx.lineWidth = 0.7;
-
-    for (let layer = 0; layer < 2; layer++) {
-      ctx.fillStyle = layer ? gFront : gBack;
-      ctx.strokeStyle = `rgba(255,255,255,${layer ? 0.55 : 0.3})`;
-      const off = layer ? 0 : Math.PI / n;
-      const k = layer ? 1 : 0.86;
-      for (let i = 0; i < n; i++) {
-        const ring = f.rot + (i * TAU) / n + off + f.aj[i];
-        let d = ring - a;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        const ang = a + d * open;
-        const len = Math.max(2, rr * f.pj[i] * k * lerp(0.55, 1, open) - in0);
-        ctx.rotate(ang);
-        petalPath(in0, len, w);
-        ctx.fill();
-        ctx.stroke();
-        if (layer && open > 0.4) {
-          ctx.beginPath();
-          ctx.moveTo(in0 + len * 0.12, 0);
-          ctx.lineTo(in0 + len * 0.8, 0);
-          ctx.strokeStyle = 'rgba(190,150,170,.28)';
-          ctx.stroke();
-          ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      // gul barglari: orqa qatlam (2 qator) va old qatlam (3 qator)
+      for (let layer = 0; layer < 2; layer++) {
+        const rows = layer ? 3 : 2;
+        for (let i = 0; i < n; i++) {
+          const phi = (i * TAU) / n + (layer ? 0 : Math.PI / n) + rr(-0.07, 0.07) + f.U[0] * 0;
+          const d = add(mul(f.U, Math.cos(phi)), mul(f.V, Math.sin(phi)));
+          const tg = add(mul(f.U, -Math.sin(phi)), mul(f.V, Math.cos(phi)));
+          const lenF = (layer ? 1 : 0.86) * rr(0.9, 1.08);
+          for (let j = 0; j < rows; j++) {
+            const lat = rows === 3 ? (j - 1) * 0.62 * w : (j - 0.5) * 0.9 * w;
+            const taper = rows === 3 ? (j === 1 ? 0.84 : 0.7) : 0.74;
+            const wT = (r * lenF - r * 0.2) * taper;
+            const ci = R() < (layer ? 0.1 : 0.45) ? 1 : 0;
+            addPart(0, pick(wordsPetal), ci, wT, 5.6, f.Ti + 1.5 + (i / n) * 1.3 + layer * 0.25 + j * 0.08 + rr(0, 0.25), rr(1.8, 2.6), layer ? 0.7 : 0.48, { f, d, tg, lenF, lat });
+          }
         }
-        ctx.rotate(-ang);
+      }
+
+      // markaz (sariq)
+      const cr = r * 0.3;
+      const nc = f.mb < 1 ? 7 : 26;
+      for (let k = 1; k <= nc; k++) {
+        const rho = cr * Math.sqrt(k / nc) * 0.88;
+        const th = k * 2.39996;
+        const h = Math.sqrt(Math.max(0, cr * cr - rho * rho)) * 0.5 + 2;
+        const pos = add(add(f.head, add(mul(f.U, Math.cos(th) * rho), mul(f.V, Math.sin(th) * rho))), mul(f.N, h));
+        const a = rr(0, TAU);
+        const dir = add(mul(f.U, Math.cos(a)), mul(f.V, Math.sin(a)));
+        addPart(1, pick(SHORT), 2, cr * 0.85, 3.4, f.Ti + 2.2 + rr(0, 1.0), rr(1.6, 2.4), 1, { t: pos, dir });
+      }
+
+      // poya
+      const p0 = [rr(-7, 7), -110, rr(-7, 7)];
+      const p1 = [p0[0] * 0.3, -30, p0[2] * 0.3];
+      const p2 = add(mul(f.head, 0.5), [0, -15, 0]);
+      const p3 = f.head;
+      let L = 0, prev = p0;
+      for (let s = 1; s <= 20; s++) { const q = bez3(p0, p1, p2, p3, s / 20); L += len3(sub(q, prev)); prev = q; }
+      const m = 9;
+      for (let k = 0; k < m; k++) {
+        const u = (k + 0.5) / m;
+        const pos = bez3(p0, p1, p2, p3, u);
+        const tan = norm(sub(bez3(p0, p1, p2, p3, u + 0.02), bez3(p0, p1, p2, p3, u - 0.02)));
+        let lat = cross(tan, [0, 0, 1]);
+        if (len3(lat) < 0.2) lat = cross(tan, [1, 0, 0]);
+        lat = norm(lat);
+        for (let row = 0; row < 2; row++) {
+          addPart(2, pick(WORDS.map((_, i) => i)), 3, (L / m) * 0.92, 3.6, f.Ti + u * 1.7 + row * 0.05 + rr(0, 0.2), rr(1.6, 2.4), 0.9,
+            { t: add(pos, mul(lat, row ? 1.8 : -1.8)), dir: tan });
+        }
+      }
+    });
+
+    // asosiy yirik barglar (o'rama atrofida)
+    for (let l = 0; l < 11; l++) {
+      const psi = (l * TAU) / 11 + rr(-0.2, 0.2);
+      const E = rad(rr(15, 58));
+      const dir = [Math.cos(E) * Math.cos(psi), Math.sin(E), Math.cos(E) * Math.sin(psi)];
+      const len = rr(120, 160);
+      let lat = norm(cross(dir, [0, 1, 0]));
+      for (let j = -1; j <= 1; j++) {
+        const pos = add(add([0, 2, 0], mul(dir, len * 0.5)), add(mul(lat, j * 7), [0, -len * 0.05, 0]));
+        addPart(3, pick(SHORT), 4, len * (j ? 0.72 : 0.86), 4.4, 3.0 + l * 0.3 + rr(0, 0.3), rr(1.8, 2.6), 0.9, { t: pos, dir });
       }
     }
 
-    // markaz (sariq gumbak)
-    ctx.globalAlpha = clamp(open * 1.6);
-    const cg = ctx.createRadialGradient(-cr * 0.3, -cr * 0.35, cr * 0.1, 0, 0, cr);
-    cg.addColorStop(0, '#fff6b0');
-    cg.addColorStop(0.55, '#ffd13a');
-    cg.addColorStop(1, '#d97f00');
-    ctx.fillStyle = cg;
-    ctx.beginPath();
-    ctx.arc(0, 0, cr, 0, TAU);
-    ctx.fill();
-    const N = 26;
-    for (let k = 1; k <= N; k++) {
-      const rad = cr * Math.sqrt(k / N) * 0.9;
-      const th = k * 2.39996;
-      ctx.fillStyle = k % 3 ? 'rgba(170,85,0,.5)' : 'rgba(255,245,170,.85)';
-      ctx.beginPath();
-      ctx.arc(Math.cos(th) * rad, Math.sin(th) * rad, cr * 0.07, 0, TAU);
-      ctx.fill();
+    // gipsofila (mayda oq shoxchalar)
+    for (let k = 0; k < 14; k++) {
+      const th = rad(rr(8, 70)), ps = rr(0, TAU), rho = rr(300, 335);
+      const tip = add(C0, mul([Math.sin(th) * Math.cos(ps), Math.cos(th), Math.sin(th) * Math.sin(ps)], rho));
+      const dir = norm(sub(tip, [0, 5, 0]));
+      for (let q = 0; q < 4; q++) {
+        const u = 0.3 + q * 0.2;
+        addPart(3, pick(SHORT), 4, 26, 2.6, 7 + k * 0.25 + q * 0.1, rr(1.6, 2.2), 0.8, { t: add([0, 5, 0], mul(sub(tip, [0, 5, 0]), u)), dir });
+      }
+      for (let q = 0; q < 3; q++) {
+        addPart(3, pick(SHORT), 0, 11, 3.2, 7.6 + k * 0.25 + q * 0.1, rr(1.4, 2), 0.95, { t: add(tip, [rr(-7, 7), rr(-7, 7), rr(-7, 7)]), dir: [1, 0, 0] });
+      }
+    }
+
+    // oltin belbog' (matn halqasi)
+    for (let row = 0; row < 2; row++) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k * TAU) / 12 + row * 0.26;
+        addPart(3, pick(SHORT), 6, 12, 5, 9.2 + k * 0.05, rr(1.4, 2), 1,
+          { t: [Math.cos(a) * 21, -5 + row * 10, Math.sin(a) * 21], dir: [-Math.sin(a), 0, Math.cos(a)] });
+      }
+    }
+
+    // atrofda suzib yuruvchi so'zlar
+    for (let k = 0; k < 150; k++) {
+      const v = norm([R() - 0.5, R() - 0.5, R() - 0.5]);
+      const rad0 = rr(480, 860);
+      const wi = Math.floor(R() * WORDS.length);
+      const w = Math.min(rr(26, 70), 11 * aspect[wi]);
+      parts.push({
+        kind: 9, wi, ci: pick([5, 6, 0, 5]), wT: w, al: rr(0.16, 0.38),
+        base: [v[0] * rad0, 100 + v[1] * rad0, v[2] * rad0],
+        ang0: rr(-0.5, 0.5), ph: R() * TAU, sp: rr(0.15, 0.4),
+        sprite: null, delay: 0, dur: 1
+      });
+      const q = parts[parts.length - 1];
+      q.sprite = getSprite(q.wi, q.ci);
+    }
+  }
+
+  /* ---------- to'kilayotgan so'zlar (barg o'rnida) ---------- */
+  const fallers = Array.from({ length: 30 }, () => ({ life: -rnd(0, 8), max: 8, x: 0, y: 0, z: 0, vy: 20, ph: 0, wi: 0, ci: 0, w: 16, spin: 0, ang: 0 }));
+  function resetFallers() { fallers.forEach((f) => { f.life = -rnd(0, 8); }); }
+
+  /* ---------- chizish ro'yxati ---------- */
+  let N_MAX = 0;
+  let X, Y, Z, SC, ANG, AL;
+  let SPR = [];
+  let order = [];
+
+  function initBuffers() {
+    N_MAX = parts.length + fallers.length + 8;
+    X = new Float32Array(N_MAX); Y = new Float32Array(N_MAX); Z = new Float32Array(N_MAX);
+    SC = new Float32Array(N_MAX); ANG = new Float32Array(N_MAX); AL = new Float32Array(N_MAX);
+    SPR = new Array(N_MAX);
+  }
+
+  /* ---------- kamera ---------- */
+  let dyaw = 0, dpitch = 0, zoomUser = 1;
+  let drag = null;
+  const cam = { cy: 1, sy: 0, cp: 1, sp: 0, ty: 100, dist: D0, F: 700, cx: 0, cyScr: 0 };
+
+  function setupCamera(t) {
+    const intro = easeInOut(clamp((t - 1.5) / 11));
+    cam.dist = D0 * lerp(0.6, 1, intro) * zoomUser;
+    cam.F = S0 * D0;
+    cam.ty = lerp(175, 108, intro);
+    const yaw = Math.sin(t * 0.22) * 0.55 * clamp(t / 6) + dyaw;
+    const pitch = 0.52 + Math.sin(t * 0.17) * 0.05 + dpitch;
+    cam.cy = Math.cos(yaw); cam.sy = Math.sin(yaw);
+    cam.cp = Math.cos(pitch); cam.sp = Math.sin(pitch);
+    cam.cx = W / 2;
+    cam.cyScr = H * 0.39;
+  }
+
+  // dunyo nuqtasini ekranga proyeksiya qiladi: [sx, sy, z'', k] yoki null
+  const prj = [0, 0, 0, 0];
+  function project(x, y, z) {
+    const xr = x * cam.cy + z * cam.sy;
+    const zr = -x * cam.sy + z * cam.cy;
+    const y1 = y - cam.ty;
+    const yr = y1 * cam.cp - zr * cam.sp;
+    const zz = y1 * cam.sp + zr * cam.cp;
+    const dd = cam.dist - zz;
+    if (dd < 60) return false;
+    const k = cam.F / dd;
+    prj[0] = cam.cx + xr * k;
+    prj[1] = cam.cyScr - yr * k;
+    prj[2] = zz;
+    prj[3] = k;
+    return true;
+  }
+  function screenAngle(dx, dy, dz) {
+    const xr = dx * cam.cy + dz * cam.sy;
+    const zr = -dx * cam.sy + dz * cam.cy;
+    const yr = dy * cam.cp - zr * cam.sp;
+    return Math.atan2(-yr, xr);
+  }
+
+  /* ---------- asosiy chizish ---------- */
+  let count = 0;
+  function push(sprite, wWorld, a, ang) {
+    // prj[] da proyeksiya tayyor
+    const wpx = wWorld * prj[3];
+    if (wpx < 3.5 || a <= 0.01) return;
+    const i = count++;
+    X[i] = prj[0]; Y[i] = prj[1]; Z[i] = prj[2];
+    SC[i] = wpx / sprite.w; ANG[i] = ang; AL[i] = a; SPR[i] = sprite;
+  }
+
+  function wrapPi(d) { return Math.atan2(Math.sin(d), Math.cos(d)); }
+
+  function render(t, dt) {
+    setupCamera(t);
+    const fadeAll = clamp(t / 1.5);
+    count = 0;
+
+    // gullar holati
+    flowers.forEach((f) => {
+      f.open = easeInOut(clamp((t - f.tb) / f.bd)) * f.mb;
+      if (project(f.head[0], f.head[1], f.head[2])) { f.sx = prj[0]; f.sy = prj[1]; f.k = prj[3]; f.vis = 1; } else f.vis = 0;
+    });
+
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      let a, wW, ang, x, y, z;
+
+      if (p.kind === 9) { // atrofdagi so'zlar
+        const ph = p.ph, s = p.sp;
+        x = p.base[0] + Math.sin(t * s + ph) * 40;
+        y = p.base[1] + Math.cos(t * s * 0.8 + ph) * 30;
+        z = p.base[2] + Math.sin(t * s * 0.6 + ph) * 40;
+        if (!project(x, y, z)) continue;
+        const dd = cam.dist - (prj[2]);
+        a = p.al * fadeAll * (dd < 250 ? clamp((dd - 60) / 190) : 1);
+        push(p.sprite, p.wT, a, p.ang0 + Math.sin(t * 0.3 + ph) * 0.2);
+        continue;
+      }
+
+      const raw = (t - p.delay) / p.dur;
+      const e = raw <= 0 ? 0 : raw >= 1 ? 1 : easeInOut(raw);
+      let tx, ty, tz, dx, dy, dz, wT = p.wT;
+
+      if (p.kind === 0) { // gul bargi
+        const f = p.f, o = f.open, Nn = f.N, d = p.d;
+        let bx = Nn[0] * (1 - o) + (d[0] * 0.94 + Nn[0] * 0.34) * o;
+        let by = Nn[1] * (1 - o) + (d[1] * 0.94 + Nn[1] * 0.34) * o;
+        let bz = Nn[2] * (1 - o) + (d[2] * 0.94 + Nn[2] * 0.34) * o;
+        const bl = Math.hypot(bx, by, bz) || 1;
+        bx /= bl; by /= bl; bz /= bl;
+        const in0 = f.r * 0.2;
+        const L = f.r * p.lenF * (0.55 + 0.45 * o);
+        const dist = in0 + 0.5 * (L - in0);
+        const lat = p.lat * (0.45 + 0.55 * o);
+        tx = f.head[0] + bx * dist + p.tg[0] * lat;
+        ty = f.head[1] + by * dist + p.tg[1] * lat;
+        tz = f.head[2] + bz * dist + p.tg[2] * lat;
+        dx = bx; dy = by; dz = bz;
+        wT = p.wT * (0.7 + 0.3 * o);
+      } else {
+        tx = p.t[0]; ty = p.t[1]; tz = p.t[2];
+        dx = p.dir[0]; dy = p.dir[1]; dz = p.dir[2];
+      }
+
+      const sw = Math.sin(Math.PI * e);
+      const drift = 1 - e;
+      x = lerp(p.s0[0] + Math.sin(t * 0.5 + p.ph) * 14 * drift, tx, e) + p.ox * sw;
+      y = lerp(p.s0[1] + Math.cos(t * 0.4 + p.ph) * 10 * drift, ty, e) + p.oy * sw;
+      z = lerp(p.s0[2] + Math.sin(t * 0.3 + p.ph) * 14 * drift, tz, e) + p.oz * sw;
+      if (!project(x, y, z)) continue;
+
+      wW = lerp(p.wS, wT, e);
+      const angT = screenAngle(dx, dy, dz);
+      ang = p.ang0 + wrapPi(angT - p.ang0) * e;
+      const dd = cam.dist - prj[2];
+      const depth = clamp(1.25 - 0.55 * (dd / cam.dist - 0.6), 0.35, 1);
+      a = lerp(p.aS, p.al, e) * fadeAll * depth * (0.88 + 0.12 * Math.sin(t * 2.5 + p.ph));
+      if (dd < 250) a *= clamp((dd - 60) / 190);
+      push(p.sprite, wW, a, ang);
+    }
+
+    // to'kilayotgan so'zlar
+    if (t > 11) {
+      fallers.forEach((f) => {
+        if (f.life <= 0) {
+          f.life += dt;
+          if (f.life > 0) {
+            const fl = flowers[Math.floor(Math.random() * 15)];
+            f.x = fl.head[0] + rnd(-30, 30); f.y = fl.head[1] + rnd(-10, 20); f.z = fl.head[2] + rnd(-30, 30);
+            f.max = f.life = rnd(7, 11);
+            f.vy = -rnd(16, 34); f.ph = rnd(0, TAU); f.wi = SHORT[Math.floor(Math.random() * SHORT.length)];
+            f.ci = Math.random() < 0.7 ? 0 : 1; f.w = rnd(15, 24); f.spin = rnd(-1, 1); f.ang = rnd(-1, 1);
+          }
+          return;
+        }
+        f.life -= dt;
+        f.y += f.vy * dt;
+        f.x += Math.sin(t * 1.2 + f.ph) * 12 * dt;
+        f.z += Math.cos(t * 0.9 + f.ph) * 12 * dt;
+        f.ang += f.spin * dt;
+        if (!project(f.x, f.y, f.z)) return;
+        const a = Math.min(1, f.life / 1.5, (f.max - f.life) / 1) * 0.85;
+        push(getSprite(f.wi, f.ci), f.w, a, f.ang);
+      });
+    }
+
+    /* --- fon: pol nuri va gullar yog'dusi --- */
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1;
+    if (project(0, -120, 0)) {
+      const fa = clamp((t - 1) / 3);
+      ctx.save();
+      ctx.translate(prj[0], prj[1]);
+      ctx.scale(1, 0.22);
+      const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 300 * prj[3]);
+      rg.addColorStop(0, `rgba(255,70,100,${0.3 * fa})`);
+      rg.addColorStop(1, 'rgba(255,40,80,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 0, 300 * prj[3], 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    flowers.forEach((f) => {
+      if (!f.vis || f.open < 0.05) return;
+      const rr2 = f.r * f.k * 1.9;
+      const g = ctx.createRadialGradient(f.sx, f.sy, rr2 * 0.1, f.sx, f.sy, rr2);
+      g.addColorStop(0, `rgba(255,225,235,${0.13 * f.open})`);
+      g.addColorStop(1, 'rgba(255,90,130,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(f.sx, f.sy, rr2, 0, TAU); ctx.fill();
+    });
+
+    /* --- so'zlarni uzoqdan yaqinga tartiblab chizish --- */
+    order.length = count;
+    for (let i = 0; i < count; i++) order[i] = i;
+    order.sort((a, b) => Z[a] - Z[b]);
+    for (let n = 0; n < count; n++) {
+      const i = order[n];
+      const sp = SPR[i];
+      const s = SC[i] * DPR;
+      const c = Math.cos(ANG[i]) * s, sn = Math.sin(ANG[i]) * s;
+      ctx.globalAlpha = AL[i];
+      ctx.setTransform(c, sn, -sn, c, X[i] * DPR, Y[i] * DPR);
+      ctx.drawImage(sp.cv, -sp.cw / 2, -sp.ch / 2);
     }
     ctx.globalAlpha = 1;
-    ctx.restore();
-  }
-
-  function drawFiller(fl, t) {
-    const p = easeOut(clamp((t - fl.t0) / 1.8));
-    if (p <= 0) return;
-    const ex = Math.cos(fl.th) * fl.len;
-    const ey = 40 + Math.sin(fl.th) * fl.len * 0.92;
-    const c = { x: ex * 0.5 + fl.bend, y: ey * 0.55 + 20 };
-    const q = (u) => {
-      const v = 1 - u;
-      return { x: v * v * 0 + 2 * v * u * c.x + u * u * ex, y: v * v * 40 + 2 * v * u * c.y + u * u * ey };
-    };
-    ctx.beginPath();
-    const n = Math.max(2, Math.ceil(24 * p));
-    for (let i = 0; i <= n; i++) {
-      const pt = q((p * i) / n);
-      if (i) ctx.lineTo(pt.x, pt.y); else ctx.moveTo(pt.x, pt.y);
-    }
-    ctx.strokeStyle = 'rgba(120,220,160,.5)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    if (p > 0.8) {
-      const a = (p - 0.8) / 0.2;
-      const tw = 0.65 + 0.35 * Math.sin(t * 2 + fl.ph);
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      [0.78, 0.88, 0.96, 1].forEach((u, i) => {
-        const pt = q(u);
-        const ox = Math.sin(fl.ph + i * 2.1) * 6;
-        const oy = Math.cos(fl.ph + i * 1.7) * 6;
-        ctx.fillStyle = `rgba(255,255,255,${0.18 * a * tw})`;
-        ctx.beginPath(); ctx.arc(pt.x + ox, pt.y + oy, 6, 0, TAU); ctx.fill();
-        ctx.fillStyle = `rgba(255,250,252,${0.9 * a * tw})`;
-        ctx.beginPath(); ctx.arc(pt.x + ox, pt.y + oy, 2.3, 0, TAU); ctx.fill();
-      });
-      ctx.restore();
-    }
-  }
-
-  function drawBandAndBow(p) {
-    if (p <= 0) return;
-    const sc = easeBack(p);
-    ctx.save();
-    ctx.translate(0, 50);
-    ctx.scale(sc, sc);
-    ctx.globalAlpha = clamp(p * 2);
-
-    // oltin lenta
-    const g = ctx.createLinearGradient(-26, 0, 26, 0);
-    g.addColorStop(0, '#8a5a12');
-    g.addColorStop(0.3, '#ffe9a0');
-    g.addColorStop(0.55, '#e2ad45');
-    g.addColorStop(1, '#7a4a0c');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(-27, -12);
-    ctx.quadraticCurveTo(0, -6, 27, -12);
-    ctx.lineTo(23, 12);
-    ctx.quadraticCurveTo(0, 18, -23, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255,236,170,.7)';
-    ctx.stroke();
-
-    // bant (bow)
-    const rg = ctx.createLinearGradient(-50, -20, 50, 20);
-    rg.addColorStop(0, '#ff7a95');
-    rg.addColorStop(1, '#c4143f');
-    ctx.fillStyle = rg;
-    ctx.strokeStyle = 'rgba(255,200,215,.5)';
-    ctx.lineWidth = 0.9;
-
-    ctx.beginPath(); // tasmalar
-    ctx.moveTo(-4, 8); ctx.quadraticCurveTo(-26, 40, -38, 70); ctx.lineTo(-26, 72); ctx.quadraticCurveTo(-14, 44, 2, 14); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(4, 8); ctx.quadraticCurveTo(28, 36, 40, 62); ctx.lineTo(28, 66); ctx.quadraticCurveTo(16, 42, -2, 14); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    ctx.beginPath(); // chap halqa
-    ctx.moveTo(0, 2); ctx.bezierCurveTo(-18, -26, -58, -18, -48, 6); ctx.bezierCurveTo(-42, 22, -14, 12, 0, 2);
-    ctx.fill(); ctx.stroke();
-    ctx.beginPath(); // o'ng halqa
-    ctx.moveTo(0, 2); ctx.bezierCurveTo(18, -26, 58, -18, 48, 6); ctx.bezierCurveTo(42, 22, 14, 12, 0, 2);
-    ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#b3123b'; // tugun
-    ctx.beginPath();
-    ctx.ellipse(0, 3, 8, 7, 0, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  /* ---------- zarralar: to'kilayotgan barglar va yaltiroq changlar ---------- */
-  const petals = [];
-  function spawnPetal(x, y, burst) {
-    if (petals.length > 110) return;
-    petals.push({
-      x, y,
-      vx: (Math.random() - 0.5) * (burst ? 140 : 20),
-      vy: burst ? -Math.random() * 120 - 20 : Math.random() * 10,
-      rot: Math.random() * TAU,
-      vr: (Math.random() - 0.5) * 2.4,
-      sz: (4 + Math.random() * 5) * (0.8 + S * 0.4),
-      sw: Math.random() * TAU
-    });
-  }
-
-  const dust = Array.from({ length: 70 }, () => ({
-    x: Math.random(), y: Math.random(),
-    v: 6 + Math.random() * 14,
-    r: 0.6 + Math.random() * 1.6,
-    ph: Math.random() * TAU,
-    c: Math.random() < 0.5 ? '255,226,160' : Math.random() < 0.5 ? '255,190,210' : '255,255,255'
-  }));
-
-  function drawParticles(dt, t) {
-    // chang
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const fadeIn = clamp(t / 2);
-    for (const d of dust) {
-      d.y -= (d.v * dt) / H;
-      if (d.y < -0.02) d.y = 1.02;
-      const a = (0.25 + 0.5 * (0.5 + 0.5 * Math.sin(t * 1.5 + d.ph))) * fadeIn;
-      ctx.fillStyle = `rgba(${d.c},${a})`;
-      ctx.beginPath();
-      ctx.arc(d.x * W + Math.sin(t * 0.4 + d.ph) * 12, d.y * H, d.r, 0, TAU);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // barglar
-    for (let i = petals.length - 1; i >= 0; i--) {
-      const p = petals[i];
-      p.vy = Math.min(p.vy + 30 * dt, 42);
-      p.vx *= 0.995;
-      p.x += (p.vx + Math.sin(t * 1.5 + p.sw) * 18) * dt;
-      p.y += p.vy * dt;
-      p.rot += p.vr * dt;
-      if (p.y > H + 20) { petals.splice(i, 1); continue; }
-      const a = p.y > H * 0.9 ? clamp((H - p.y) / (H * 0.1)) : 1;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(t * 1.6 + p.sw)));
-      ctx.fillStyle = `rgba(255,246,251,${0.88 * a})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, p.sz, p.sz * 0.38, 0, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  /* ---------- sahna ---------- */
-  const cam = { ox: 0, oy: 0, k: 1 };
-
-  function updateFlower(f, t) {
-    const ramp = clamp((t - 1.5) / 4);
-    const sway = Math.sin(t * 0.9 + f.ph);
-    const amp = (3 + (5 * Math.abs(f.hy)) / 250) * ramp;
-    f.P2 = { x: f.p2.x + sway * amp * 0.5, y: f.p2.y };
-    f.P3 = { x: f.hx + sway * amp, y: f.hy + Math.cos(t * 0.9 + f.ph) * 1.6 * ramp };
-    f.p = easeOut(clamp((t - f.t0) / f.dur));
-    const head = bez(f.p0, f.p1, f.P2, f.P3, f.p);
-    const prev = bez(f.p0, f.p1, f.P2, f.P3, Math.max(0, f.p - 0.04));
-    f.hxn = head.x;
-    f.hyn = head.y;
-    f.ang = Math.atan2(head.y - prev.y, head.x - prev.x);
-    f.open = t < f.tb ? 0 : easeInOut(clamp((t - f.tb) / f.bd)) * f.mb;
-    f.bs = easeOut(clamp((f.p - 0.5) / 0.5));
-  }
-
-  function drawScene(t) {
-    // pol nuri
-    const fa = clamp((t - 1) / 3) * 0.9;
-    if (fa > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.translate(0, 140);
-      ctx.scale(1, 0.2);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 290);
-      g.addColorStop(0, `rgba(255,70,100,${0.3 * fa})`);
-      g.addColorStop(1, 'rgba(255,40,80,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(-300, -300, 600, 600);
-      ctx.restore();
-    }
-
-    flowers.forEach((f) => updateFlower(f, t));
-
-    // poyalar
-    flowers.forEach(drawStem);
-
-    // poya bo'ylab kichik barglar
-    flowers.forEach((f) => {
-      f.leaves.forEach((lf) => {
-        if (f.p <= lf.t) return;
-        const u = lf.t * f.p;
-        const a = bez(f.p0, f.p1, f.P2, f.P3, u);
-        const b = bez(f.p0, f.p1, f.P2, f.P3, Math.max(0, u - 0.03));
-        const tang = Math.atan2(a.y - b.y, a.x - b.x);
-        drawLeaf(a.x, a.y, tang + lf.side * 0.9, lf.len, 9, easeOut(clamp((f.p - lf.t) / 0.25)));
-      });
-    });
-
-    // o'rama ostidagi yirik barglar
-    baseLeaves.forEach((b) => {
-      const g = easeOut(clamp((t - b.t0) / 2));
-      drawLeaf(0, 48, b.ang + Math.sin(t * 0.8 + b.ph) * 0.03, b.len, b.wd, g);
-    });
-
-    // gipsofila
-    fillers.forEach((fl) => drawFiller(fl, t));
-
-    // gullar
-    drawOrder.forEach((f) => {
-      if (f.bs <= 0.01) return;
-      drawFlower(f, f.hxn, f.hyn, f.ang, f.open, f.bs);
-    });
-
-    // oltin lenta va bant
-    drawBandAndBow(clamp((t - 9.2) / 1.0));
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   /* ---------- boshqaruv ---------- */
   const query = new URLSearchParams(location.search);
   const seek = parseFloat(query.get('t')) || 0;
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  let t0 = performance.now() - (reduce ? 14000 : seek * 1000);
-  let last = performance.now();
-  let capShown = false;
-  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  let t0 = 0, last = 0, capShown = false;
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = (now - t0) / 1000;
-
-    pointer.x += (pointer.tx - pointer.x) * 0.06;
-    pointer.y += (pointer.ty - pointer.y) * 0.06;
-    wordsEl.style.transform = `translate3d(${(pointer.x * -14).toFixed(2)}px, ${(pointer.y * -10).toFixed(2)}px, 0)`;
-
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-
-    // sekin "kamera orqaga" harakati
-    const zoom = 1 + 0.07 * (1 - easeInOut(clamp((t - 9) / 6)));
-    cam.k = S * zoom;
-    cam.ox = OX + pointer.x * 10;
-    cam.oy = OY + pointer.y * 6;
-
-    ctx.save();
-    ctx.translate(cam.ox, cam.oy);
-    ctx.scale(cam.k, cam.k);
-    drawScene(t);
-    ctx.restore();
-
-    // gullardan barglar to'kilishi
-    if (t > 4.5 && Math.random() < dt * 1.4) {
-      const f = flowers[Math.floor(Math.random() * flowers.length)];
-      if (f.open > 0.7) spawnPetal(cam.ox + f.hxn * cam.k, cam.oy + f.hyn * cam.k + f.r * cam.k * 0.4, false);
-    }
-    drawParticles(dt, t);
-
-    if (!capShown && t >= 11.2) {
-      capShown = true;
-      caption.classList.add('show');
-    }
+    if (!drag) { dyaw *= 0.992; dpitch *= 0.992; }
+    render(t, dt);
+    if (!capShown && t >= 12.5) { capShown = true; caption.classList.add('show'); }
     requestAnimationFrame(frame);
   }
 
-  stage.addEventListener('pointermove', (e) => {
-    pointer.tx = (e.clientX / W - 0.5) * 2;
-    pointer.ty = (e.clientY / H - 0.5) * 2;
-  });
-
   stage.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
-    for (let i = 0; i < 16; i++) spawnPetal(e.clientX + rnd(-10, 10), e.clientY + rnd(-10, 10), true);
+    drag = { x: e.clientX, y: e.clientY };
   });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    dyaw += (e.clientX - drag.x) * 0.006;
+    dpitch = clamp(dpitch + (e.clientY - drag.y) * 0.004, -0.5, 0.5);
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  const endDrag = () => { drag = null; };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('wheel', (e) => {
+    zoomUser = clamp(zoomUser * (1 + e.deltaY * 0.001), 0.6, 1.5);
+  }, { passive: true });
 
   $('#replay').addEventListener('click', (e) => {
     e.stopPropagation();
     t0 = performance.now();
     capShown = false;
     caption.classList.remove('show');
-    petals.length = 0;
+    resetFallers();
   });
 
-  if (reduce) { capShown = true; caption.classList.add('show'); }
-  requestAnimationFrame(frame);
+  /* ---------- ishga tushirish (shrift yuklangach) ---------- */
+  function start() {
+    measureAll();
+    buildParticles();
+    initBuffers();
+    t0 = performance.now() - (reduce ? 16000 : seek * 1000);
+    last = performance.now();
+    if (reduce) { capShown = true; caption.classList.add('show'); }
+    requestAnimationFrame(frame);
+  }
+  const fontsReady = document.fonts && document.fonts.load
+    ? Promise.race([
+        document.fonts.load(`italic 400 ${FS}px "Cormorant Garamond"`),
+        new Promise((res) => setTimeout(res, 1800))
+      ])
+    : Promise.resolve();
+  fontsReady.then(start, start);
 })();
